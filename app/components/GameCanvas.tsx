@@ -19,6 +19,8 @@ const RESTART_DELAY = 500; // ms to ignore taps after a crash
 const PAUSE_COUNTDOWN = 180; // 60ths of a second
 const MAX_RENDER_SCALE = 3;
 
+const PIXEL = "'Press Start 2P', monospace";
+
 /* ── types ──────────────────────────────────────────────────── */
 interface Bird {
   x: number;
@@ -823,23 +825,13 @@ export default function GameCanvas({
         ctx.restore();
         // Warning text flash
         if (s.frame % 30 < 15) {
-          ctx.save();
-          ctx.textAlign = "center";
-          ctx.font = "400 7px 'Press Start 2P', monospace";
-          ctx.fillStyle = "rgba(255,100,50,0.7)";
-          ctx.fillText("⚠ GRAVITY SURGE ⚠", CANVAS_W / 2, CANVAS_H - GROUND_H - 12);
-          ctx.restore();
+          outlined(ctx, "GRAVITY SURGE", CANVAS_H - GROUND_H - 14, `400 14px ${PIXEL}`, "#FFB38A");
         }
       }
       // Speed burst indicator
       if (s.xSpeedBurst > 1.1) {
         if (s.frame % 20 < 10) {
-          ctx.save();
-          ctx.textAlign = "center";
-          ctx.font = "400 7px 'Press Start 2P', monospace";
-          ctx.fillStyle = "rgba(168,85,247,0.6)";
-          ctx.fillText("⚡ HYPERSPEED ⚡", CANVAS_W / 2, CANVAS_H - GROUND_H - 12);
-          ctx.restore();
+          outlined(ctx, "HYPERSPEED", CANVAS_H - GROUND_H - 38, `400 14px ${PIXEL}`, "#E9D5FF");
         }
       }
     }
@@ -887,11 +879,6 @@ export default function GameCanvas({
           c.strokeText(scoreStr, CANVAS_W / 2, 58);
           c.fillStyle = "#E9D5FF";
           c.fillText(scoreStr, CANVAS_W / 2, 58);
-          // X MODE label
-          c.font = "400 7px 'Press Start 2P', monospace";
-          c.fillStyle = "rgba(168,85,247,0.4)";
-          c.shadowBlur = 0;
-          c.fillText("⚡ X MODE ⚡", CANVAS_W / 2, 28);
         });
         ctx.drawImage(hud, 0, 0, CANVAS_W, 100);
       } else {
@@ -904,12 +891,34 @@ export default function GameCanvas({
       ctx.restore();
     }
 
+    /** Text with a solid outline, readable over any part of the scene. */
+    function outlined(c: CanvasRenderingContext2D, text: string, y: number, font: string, fill: string) {
+      c.save();
+      c.textAlign = "center";
+      c.font = font;
+      c.lineWidth = 5;
+      c.lineJoin = "round";
+      c.strokeStyle = xModeRef.current ? "#2A0E55" : "#1F4A0E";
+      c.strokeText(text, CANVAS_W / 2, y);
+      c.fillStyle = fill;
+      c.fillText(text, CANVAS_W / 2, y);
+      c.restore();
+    }
+
+    function drawHint(text: string, y: number, frame: number) {
+      const bob = Math.sin(frame * 0.06) * 2; // moves instead of fading, so it stays readable
+      outlined(ctx, text, y + bob, `400 16px ${PIXEL}`, xModeRef.current ? "#E9D5FF" : "#fff");
+    }
+
     // The page already shows the game's name, so the card greets the player
     function titleCard(maxPx: number) {
       const name = playerNameRef.current;
       const text = name ? `Ready, ${name}?` : "Flappy Chilku";
-      const px = Math.min(maxPx, Math.floor(270 / text.length));
-      return { text, font: `400 ${px}px 'Press Start 2P', monospace` };
+      ctx.save();
+      ctx.font = `400 ${maxPx}px ${PIXEL}`;
+      const px = Math.min(maxPx, (maxPx * 264) / ctx.measureText(text).width);
+      ctx.restore();
+      return { text, font: `400 ${px}px ${PIXEL}`, drop: px * 0.44 }; // drop centres the letters on a line
     }
 
     function drawTitleScreen(frame: number) {
@@ -928,38 +937,27 @@ export default function GameCanvas({
 
       ctx.fillStyle = "#4B8F22";
       ctx.fillRect(cx, cy, cw, ch);
-      ctx.fillStyle = "#5EAA2B";
+      ctx.fillStyle = "#418320";
       ctx.fillRect(cx + 3, cy + 3, cw - 6, ch - 6);
       ctx.fillStyle = "#7FCC3C";
       ctx.fillRect(cx + 3, cy + 3, cw - 6, 3);
-      ctx.fillStyle = "#3D7A1A";
+      ctx.fillStyle = "#2F6213";
       ctx.fillRect(cx + 3, cy + ch - 6, cw - 6, 3);
       ctx.strokeStyle = "#2D5016";
       ctx.lineWidth = 2;
       ctx.strokeRect(cx, cy, cw, ch);
 
       ctx.textAlign = "center";
-      const card = titleCard(15);
+      const card = titleCard(18);
       ctx.font = card.font;
       ctx.fillStyle = "rgba(20,60,10,0.4)";
-      ctx.fillText(card.text, CANVAS_W / 2, cy + 44);
+      ctx.fillText(card.text, CANVAS_W / 2, cy + ch / 2 + card.drop + 2);
       ctx.fillStyle = "#fff";
-      ctx.fillText(card.text, CANVAS_W / 2, cy + 42);
+      ctx.fillText(card.text, CANVAS_W / 2, cy + ch / 2 + card.drop);
       ctx.restore();
 
       if (!playerNameRef.current) return;
-      const a = 0.7 + Math.sin(frame * 0.05) * 0.3;
-      ctx.save();
-      ctx.globalAlpha = a;
-      ctx.textAlign = "center";
-      ctx.font = "400 10px 'Press Start 2P', monospace";
-      ctx.lineWidth = 3;
-      ctx.lineJoin = "round";
-      ctx.strokeStyle = "rgba(20,60,10,0.5)";
-      ctx.strokeText("Tap to Play", CANVAS_W / 2, 295);
-      ctx.fillStyle = "#fff";
-      ctx.fillText("Tap to Play", CANVAS_W / 2, 295);
-      ctx.restore();
+      drawHint("Tap to Play", 328, frame);
     }
 
     function drawXTitleScreen(frame: number) {
@@ -975,7 +973,7 @@ export default function GameCanvas({
       ctx.scale(pulse, pulse);
       ctx.translate(-CANVAS_W / 2, -(cy + ch / 2));
 
-      const card = titleCard(14);
+      const card = titleCard(18);
       const panel = getLayer("title", card.text, 240, (ctx) => {
         // Dark panel with neon border
         ctx.fillStyle = "#1A0A30";
@@ -1006,31 +1004,18 @@ export default function GameCanvas({
         ctx.shadowColor = "#C084FC";
         ctx.shadowBlur = 12 * scale;
         ctx.fillStyle = "#E9D5FF";
-        ctx.fillText(card.text, CANVAS_W / 2, cy + 36);
+        ctx.fillText(card.text, CANVAS_W / 2, cy + 30 + card.drop);
         ctx.restore();
 
-        ctx.font = "400 8px 'Press Start 2P', monospace";
-        ctx.fillStyle = "rgba(168,85,247,0.6)";
-        ctx.fillText("⚡ X MODE ⚡", CANVAS_W / 2, cy + 60);
+        ctx.font = `400 11px ${PIXEL}`;
+        ctx.fillStyle = "#C9A0FF";
+        ctx.fillText("X Mode", CANVAS_W / 2, cy + 60);
       });
       ctx.drawImage(panel, 0, 0, CANVAS_W, 240);
       ctx.restore();
 
       if (!playerNameRef.current) return;
-      // "Tap to Play" pulsing with neon
-      const a = 0.7 + Math.sin(frame * 0.07) * 0.3;
-      ctx.save();
-      ctx.globalAlpha = a;
-      const hint = getLayer("play", "", 340, (ctx) => {
-        ctx.textAlign = "center";
-        ctx.font = "400 10px 'Press Start 2P', monospace";
-        ctx.shadowColor = "#A855F7";
-        ctx.shadowBlur = 10 * scale;
-        ctx.fillStyle = "#C084FC";
-        ctx.fillText("Tap to Play", CANVAS_W / 2, 305);
-      });
-      ctx.drawImage(hint, 0, 0, CANVAS_W, 340);
-      ctx.restore();
+      drawHint("Tap to Play", 340, frame);
     }
 
     function drawGameOver(s: typeof stateRef.current, frame: number) {
@@ -1074,26 +1059,26 @@ export default function GameCanvas({
       const inH = cardH - 28;
       ctx.fillStyle = "#3D7A1A";
       ctx.fillRect(inX, inY, inW, inH);
-      ctx.fillStyle = "#4B8F22";
+      ctx.fillStyle = "#34690F";
       ctx.fillRect(inX + 2, inY + 2, inW - 4, inH - 4);
 
       ctx.textAlign = "center";
 
-      ctx.font = "400 8px 'Press Start 2P', monospace";
-      ctx.fillStyle = "#C8E890";
-      ctx.fillText("SCORE", cx, inY + 24);
+      ctx.font = `400 11px ${PIXEL}`;
+      ctx.fillStyle = "#DDF5B0";
+      ctx.fillText("Score", cx, inY + 23);
 
-      ctx.font = "400 22px 'Press Start 2P', monospace";
+      ctx.font = "400 28px 'Press Start 2P', monospace";
       ctx.fillStyle = "#fff";
-      ctx.fillText(String(s.score), cx, inY + 56);
+      ctx.fillText(String(s.score), cx, inY + 60);
 
       if (s.bestScore > 0) {
-        ctx.font = "400 7px 'Press Start 2P', monospace";
-        ctx.fillStyle = "#C8E890";
-        ctx.fillText("BEST", cx, inY + 78);
-        ctx.font = "400 14px 'Press Start 2P', monospace";
+        ctx.font = `400 11px ${PIXEL}`;
+        ctx.fillStyle = "#DDF5B0";
+        ctx.fillText("Best", cx, inY + 87);
+        ctx.font = "400 18px 'Press Start 2P', monospace";
         ctx.fillStyle = "#fff";
-        ctx.fillText(String(s.bestScore), cx, inY + 100);
+        ctx.fillText(String(s.bestScore), cx, inY + 115);
       }
 
       if (s.score >= 5) {
@@ -1123,34 +1108,11 @@ export default function GameCanvas({
         ctx.fillText("★", medalX, medalY + 5);
       }
 
-      const a = 0.7 + Math.sin(frame * 0.06) * 0.3;
-      ctx.save();
-      ctx.globalAlpha = a;
-      ctx.textAlign = "center";
-      ctx.font = "400 9px 'Press Start 2P', monospace";
-      ctx.lineWidth = 3;
-      ctx.lineJoin = "round";
-      ctx.strokeStyle = "rgba(20,60,10,0.5)";
-      ctx.strokeText("Tap to Retry", cx, cardY + cardH + 60);
-      ctx.fillStyle = "#fff";
-      ctx.fillText("Tap to Retry", cx, cardY + cardH + 60);
-      ctx.restore();
-      ctx.globalAlpha = 1;
+      drawHint("Tap to Retry", cardY + cardH + 76, frame);
     }
 
     function drawRank(s: typeof stateRef.current) {
-      if (!s.rankText) return;
-      const x = xModeRef.current;
-      ctx.save();
-      ctx.textAlign = "center";
-      ctx.font = "400 11px 'Press Start 2P', monospace";
-      ctx.lineWidth = 4;
-      ctx.lineJoin = "round";
-      ctx.strokeStyle = x ? "rgba(60,20,100,0.7)" : "rgba(20,60,10,0.6)";
-      ctx.strokeText(s.rankText, CANVAS_W / 2, 428);
-      ctx.fillStyle = x ? "#E9D5FF" : "#FFE680";
-      ctx.fillText(s.rankText, CANVAS_W / 2, 428);
-      ctx.restore();
+      if (s.rankText) outlined(ctx, s.rankText, 430, `400 14px ${PIXEL}`, xModeRef.current ? "#fff" : "#FFE680");
     }
 
     function drawPaused(s: typeof stateRef.current) {
@@ -1160,15 +1122,14 @@ export default function GameCanvas({
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
       ctx.textAlign = "center";
       ctx.fillStyle = x ? "#E9D5FF" : "#fff";
-      ctx.font = "400 18px 'Press Start 2P', monospace";
+      ctx.font = `400 26px ${PIXEL}`;
       ctx.fillText("Paused", CANVAS_W / 2, 250);
       ctx.font = "400 48px 'Press Start 2P', monospace";
       ctx.fillText(String(Math.ceil(s.pauseTimer / 60)), CANVAS_W / 2, 335);
-      ctx.font = "400 9px 'Press Start 2P', monospace";
-      ctx.fillStyle = x ? "#C084FC" : "#C8E890";
-      ctx.fillText("Only one pause per game", CANVAS_W / 2, 385);
-      ctx.fillText("Leaving again ends the run", CANVAS_W / 2, 405);
       ctx.restore();
+      const note = `400 13px ${PIXEL}`;
+      outlined(ctx, "You get one pause per game.", 385, note, "#fff");
+      outlined(ctx, "Leaving again ends the run.", 411, note, "#fff");
     }
 
     function drawXGameOver(s: typeof stateRef.current, frame: number) {
@@ -1240,30 +1201,30 @@ export default function GameCanvas({
         ctx.textAlign = "center";
 
         // Score label
-        ctx.font = "400 8px 'Press Start 2P', monospace";
-        ctx.fillStyle = "#C084FC";
-        ctx.fillText("SCORE", cx, inY + 24);
+        ctx.font = `400 11px ${PIXEL}`;
+        ctx.fillStyle = "#D9BBFF";
+        ctx.fillText("Score", cx, inY + 23);
 
         // Score value with glow
         ctx.save();
-        ctx.font = "400 22px 'Press Start 2P', monospace";
+        ctx.font = "400 28px 'Press Start 2P', monospace";
         ctx.shadowColor = "#A855F7";
         ctx.shadowBlur = 10 * scale;
         ctx.fillStyle = "#E9D5FF";
-        ctx.fillText(String(s.score), cx, inY + 56);
+        ctx.fillText(String(s.score), cx, inY + 60);
         ctx.restore();
 
         // Best score
         if (s.bestScore > 0) {
-          ctx.font = "400 7px 'Press Start 2P', monospace";
-          ctx.fillStyle = "#C084FC";
-          ctx.fillText("BEST", cx, inY + 78);
+          ctx.font = `400 11px ${PIXEL}`;
+          ctx.fillStyle = "#D9BBFF";
+          ctx.fillText("Best", cx, inY + 87);
           ctx.save();
-          ctx.font = "400 14px 'Press Start 2P', monospace";
+          ctx.font = "400 18px 'Press Start 2P', monospace";
           ctx.shadowColor = "#A855F7";
           ctx.shadowBlur = 6 * scale;
           ctx.fillStyle = "#E9D5FF";
-          ctx.fillText(String(s.bestScore), cx, inY + 100);
+          ctx.fillText(String(s.bestScore), cx, inY + 115);
           ctx.restore();
         }
 
@@ -1297,21 +1258,7 @@ export default function GameCanvas({
       });
       ctx.drawImage(panel, 0, 0, CANVAS_W, 440);
 
-      // "Tap to Retry"
-      const a = 0.7 + Math.sin(frame * 0.07) * 0.3;
-      ctx.save();
-      ctx.globalAlpha = a;
-      const hint = getLayer("retry", "", 480, (ctx) => {
-        ctx.textAlign = "center";
-        ctx.font = "400 9px 'Press Start 2P', monospace";
-        ctx.shadowColor = "#A855F7";
-        ctx.shadowBlur = 8 * scale;
-        ctx.fillStyle = "#C084FC";
-        ctx.fillText("Tap to Retry", cx, cardY + cardH + 60);
-      });
-      ctx.drawImage(hint, 0, 0, CANVAS_W, 480);
-      ctx.restore();
-      ctx.globalAlpha = 1;
+      drawHint("Tap to Retry", cardY + cardH + 76, frame);
     }
 
     /* ── game loop (delta-time normalised) ────────────────── */
