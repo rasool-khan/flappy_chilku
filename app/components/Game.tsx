@@ -4,12 +4,20 @@ import { useState, useEffect, useCallback, useRef, startTransition } from "react
 import {
   ref,
   push,
+  query,
+  orderByChild,
+  limitToLast,
   onValue,
   runTransaction,
   type DatabaseReference,
 } from "firebase/database";
 import { getFirebaseDb, LEADERBOARD_PATH, UNIQUE_LEADERBOARD_PATH, X_LEADERBOARD_PATH, X_UNIQUE_LEADERBOARD_PATH } from "../lib/firebase";
+import { useStoredValue } from "../lib/useStoredValue";
 import GameCanvas from "./GameCanvas";
+
+const TOP_SCORES = 10;
+// Fetch a few extra so the earliest score wins when several tie for last place
+const TOP_SCORES_FETCHED = 30;
 
 /* ── helpers ──────────────────────────────────────────── */
 function sanitize(v: string) {
@@ -27,15 +35,11 @@ interface Entry {
 }
 
 /* ── component ────────────────────────────────────────── */
-export default function Game({ xMode, setXMode }: { xMode: boolean; setXMode: (v: boolean | ((p: boolean) => boolean)) => void }) {
-  const [playerName, setPlayerName] = useState(() => {
-    if (typeof window === "undefined") return "";
-    return localStorage.getItem("customFlappyUsername") || "";
-  });
-  const [inputVal, setInputVal] = useState(() => {
-    if (typeof window === "undefined") return "";
-    return localStorage.getItem("customFlappyUsername") || "";
-  });
+export default function Game({ xMode, onToggleXMode }: { xMode: boolean; onToggleXMode: () => void }) {
+  const [playerName, setPlayerName] = useStoredValue("customFlappyUsername");
+  // Text being typed, or null when the box just shows the saved name
+  const [draftName, setDraftName] = useState<string | null>(null);
+  const inputVal = draftName ?? playerName;
   const [status, setStatus] = useState("Set your username to start.");
   const [statusError, setStatusError] = useState(false);
   const [leaderboard, setLeaderboard] = useState<Entry[]>([]);
@@ -67,7 +71,7 @@ export default function Game({ xMode, setXMode }: { xMode: boolean; setXMode: (v
     if (lbRef.current) {
       unsubs.push(
         onValue(
-          lbRef.current,
+          query(lbRef.current, orderByChild("score"), limitToLast(TOP_SCORES_FETCHED)),
           (snap) => {
             const entries: Entry[] = [];
             snap.forEach((child) => {
@@ -77,7 +81,7 @@ export default function Game({ xMode, setXMode }: { xMode: boolean; setXMode: (v
               }
             });
             entries.sort((a, b) => b.score - a.score || a.timestamp - b.timestamp);
-            setLeaderboard(entries.slice(0, 10));
+            setLeaderboard(entries.slice(0, TOP_SCORES));
           },
           () => setStatusError(true),
         ),
@@ -116,11 +120,11 @@ export default function Game({ xMode, setXMode }: { xMode: boolean; setXMode: (v
       return;
     }
     setPlayerName(name);
-    setInputVal(name);
-    localStorage.setItem("customFlappyUsername", name);
+    setDraftName(null);
+    inputRef.current?.blur(); // hand the space bar back to the game
     setStatus(readyRef.current ? "Username saved — your next game hits the leaderboard." : "Username saved.");
     setStatusError(false);
-  }, []);
+  }, [setPlayerName]);
 
   /* ── submit score ───────────────────────────────────── */
   const submitScore = useCallback(
@@ -150,7 +154,7 @@ export default function Game({ xMode, setXMode }: { xMode: boolean; setXMode: (v
           if (!cur || typeof cur.score !== "number" || score > cur.score) {
             return { username: playerName, score, timestamp: Date.now() };
           }
-          return cur;
+          return undefined; // not a new best, leave it alone
         }).catch(() => {});
       }
     },
@@ -211,7 +215,7 @@ export default function Game({ xMode, setXMode }: { xMode: boolean; setXMode: (v
               placeholder="Your name..."
               autoComplete="nickname"
               value={inputVal}
-              onChange={(e) => setInputVal(e.target.value)}
+              onChange={(e) => setDraftName(e.target.value)}
               className={`flex-1 min-w-0 h-9 px-3 rounded-lg text-sm focus:outline-none focus:ring-1 transition-all ${
                 x
                   ? "bg-[#120A20]/80 border border-purple-500/25 text-purple-100 placeholder:text-purple-200/25 focus:ring-purple-400/40"
@@ -234,7 +238,7 @@ export default function Game({ xMode, setXMode }: { xMode: boolean; setXMode: (v
 
         {/* X Mode Toggle */}
         <button
-          onClick={() => setXMode((v) => !v)}
+          onClick={onToggleXMode}
           className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl text-[13px] font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer select-none ${
             x
               ? "bg-[#1A0F2E]/80 border border-purple-500/30 text-purple-300 shadow-[0_0_16px_rgba(168,85,247,0.15)]"

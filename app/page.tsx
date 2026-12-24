@@ -1,16 +1,14 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import Game from "./components/Game";
+import { useStoredValue } from "./lib/useStoredValue";
 
 export default function Home() {
-  const [xMode, setXMode] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return localStorage.getItem("flappyXMode") === "true";
-  });
+  const [storedXMode, setStoredXMode] = useStoredValue("flappyXMode");
+  const xMode = storedXMode === "true";
 
   useEffect(() => {
-    localStorage.setItem("flappyXMode", String(xMode));
     document.documentElement.classList.toggle("x-mode", xMode);
     document.body.classList.toggle("x-mode", xMode);
 
@@ -30,7 +28,7 @@ export default function Home() {
   return (
     <main className="min-h-dvh flex flex-col items-center justify-start">
       <div className="flex items-start justify-center w-full">
-        <Game xMode={xMode} setXMode={setXMode} />
+        <Game xMode={xMode} onToggleXMode={() => setStoredXMode(String(!xMode))} />
       </div>
     </main>
   );
