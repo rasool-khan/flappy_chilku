@@ -79,6 +79,9 @@ export default function GameCanvas({
   const onRequestUsernameRef = useRef(onRequestUsername);
   const onScoreSubmitRef = useRef(onScoreSubmit);
   const xModeRef = useRef(xMode);
+  // Set by the init effect below, where the game logic lives
+  const flapFn = useRef<(() => void) | null>(null);
+  const resetFn = useRef<(() => void) | null>(null);
   useEffect(() => { playerNameRef.current = playerName; }, [playerName]);
   useEffect(() => { onRequestUsernameRef.current = onRequestUsername; }, [onRequestUsername]);
   useEffect(() => { onScoreSubmitRef.current = onScoreSubmit; }, [onScoreSubmit]);
@@ -87,6 +90,8 @@ export default function GameCanvas({
     // Reload best score from the appropriate key when mode changes
     const bestKey = xMode ? "xModeFlappyBest" : "customFlappyBest";
     stateRef.current.bestScore = Number(localStorage.getItem(bestKey) || 0);
+    // Start over so a score only counts for the mode it was played in
+    resetFn.current?.();
   }, [xMode]);
 
   const stateRef = useRef({
@@ -114,8 +119,6 @@ export default function GameCanvas({
   // Pixel-accurate collision mask from the processed bird sprite
   const birdMaskRef = useRef<{ w: number; h: number; alpha: Uint8Array } | null>(null);
 
-  /* ── helpers (defined inside effect — see init useEffect) ─── */
-  const flapFn = useRef<(() => void) | null>(null);
   const flap = useCallback(() => { flapFn.current?.(); }, []);
 
   /* ── init ────────────────────────────────────────────────── */
@@ -224,6 +227,7 @@ export default function GameCanvas({
     sound.preload = "auto";
     loseSoundRef.current = sound;
 
+    resetFn.current = resetGame;
     resetGame();
 
     /* ── pixel-accurate pipe collision ─────────────────────── */
@@ -1373,7 +1377,7 @@ export default function GameCanvas({
     }
 
     raf = requestAnimationFrame(loop);
-    return () => { cancelAnimationFrame(raf); flapFn.current = null; };
+    return () => { cancelAnimationFrame(raf); flapFn.current = null; resetFn.current = null; };
   }, []);
 
   /* ── input handlers ─────────────────────────────────────── */
