@@ -6,8 +6,9 @@ A browser-based Flappy Bird clone built with Next.js, rendered on an HTML5 canva
 
 - Canvas-based game with physics (gravity, flap, pipe collision)
 - Username entry with local persistence (`localStorage`)
-- Global leaderboard — all scores, updated in real time
-- Personal best leaderboard — one entry per player (best score only), using Firebase transactions
+- X Mode with its own leaderboard, meteors, gravity surges and speed bursts
+- Global leaderboard â€” all scores, updated in real time
+- Personal best leaderboard â€” one entry per player (best score only), using Firebase transactions
 - Deployed on Vercel
 
 ## Tech Stack
@@ -33,8 +34,14 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 The app reads Firebase config from `app/lib/firebase.ts`. For self-hosting:
 
-1. Copy `firebase-config.example.js` and fill in your project's credentials.
-2. Update `app/lib/firebase.ts` with your own `firebaseConfig` values.
+1. Update `app/lib/firebase.ts` with your own `firebaseConfig` values.
+2. Publish the database rules in `database.rules.json`:
+
+```bash
+npx firebase-tools deploy --only database --project your-project-id
+```
+
+The rules let anyone read the leaderboards and add a valid score, but not edit or delete existing scores. A player's best score can only go up.
 
 Firebase Realtime Database paths used:
 
@@ -42,6 +49,8 @@ Firebase Realtime Database paths used:
 |---|---|
 | `leaderboard` | All submitted scores |
 | `leaderboardBestByPlayer` | Best score per unique player (keyed by username) |
+| `xmode_leaderboard` | All submitted X Mode scores |
+| `xmode_leaderboardBestByPlayer` | Best X Mode score per unique player |
 
 ## Scripts
 
@@ -56,7 +65,7 @@ npm run lint     # Run ESLint
 
 ```
 app/
-  page.tsx              # Root page — mounts the Game component
+  page.tsx              # Root page â€” mounts the Game component
   layout.tsx            # Root layout
   globals.css           # Global styles
   components/
@@ -64,4 +73,5 @@ app/
     GameCanvas.tsx      # Canvas renderer and game loop
   lib/
     firebase.ts         # Firebase initialization and DB path constants
+    useStoredValue.ts   # localStorage values that are safe to server render
 ```

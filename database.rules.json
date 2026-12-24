@@ -2,19 +2,91 @@
   "rules": {
     "leaderboard": {
       ".read": true,
-      ".write": true
+      ".indexOn": [
+        "score"
+      ],
+      "$entry": {
+        ".write": "!data.exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['username', 'score', 'timestamp'])",
+        "username": {
+          ".validate": "newData.isString() && newData.val().length <= 18 && newData.val().matches(/^[A-Za-z0-9_-][A-Za-z0-9_ -]*$/)"
+        },
+        "score": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000 && newData.val() % 1 === 0"
+        },
+        "timestamp": {
+          ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 86400000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     },
     "leaderboardBestByPlayer": {
       ".read": true,
-      ".write": true
+      ".indexOn": [
+        "score"
+      ],
+      "$player": {
+        ".write": "newData.exists() && (!data.exists() || newData.child('score').val() > data.child('score').val())",
+        ".validate": "newData.hasChildren(['username', 'score', 'timestamp']) && newData.child('username').val().toLowerCase() === $player",
+        "username": {
+          ".validate": "newData.isString() && newData.val().length <= 18 && newData.val().matches(/^[A-Za-z0-9_-][A-Za-z0-9_ -]*$/)"
+        },
+        "score": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000 && newData.val() % 1 === 0"
+        },
+        "timestamp": {
+          ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 86400000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     },
     "xmode_leaderboard": {
       ".read": true,
-      ".write": true
+      ".indexOn": [
+        "score"
+      ],
+      "$entry": {
+        ".write": "!data.exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['username', 'score', 'timestamp'])",
+        "username": {
+          ".validate": "newData.isString() && newData.val().length <= 18 && newData.val().matches(/^[A-Za-z0-9_-][A-Za-z0-9_ -]*$/)"
+        },
+        "score": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000 && newData.val() % 1 === 0"
+        },
+        "timestamp": {
+          ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 86400000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     },
     "xmode_leaderboardBestByPlayer": {
       ".read": true,
-      ".write": true
+      ".indexOn": [
+        "score"
+      ],
+      "$player": {
+        ".write": "newData.exists() && (!data.exists() || newData.child('score').val() > data.child('score').val())",
+        ".validate": "newData.hasChildren(['username', 'score', 'timestamp']) && newData.child('username').val().toLowerCase() === $player",
+        "username": {
+          ".validate": "newData.isString() && newData.val().length <= 18 && newData.val().matches(/^[A-Za-z0-9_-][A-Za-z0-9_ -]*$/)"
+        },
+        "score": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000 && newData.val() % 1 === 0"
+        },
+        "timestamp": {
+          ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 86400000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }
