@@ -9,6 +9,8 @@ A browser-based Flappy Bird clone built with Next.js, rendered on an HTML5 canva
 - X Mode with its own leaderboard, meteors, gravity surges and speed bursts
 - Global leaderboard — all scores, updated in real time
 - Personal best leaderboard — one entry per player (best score only), using Firebase transactions
+- Shows your rank among all players after each game
+- Mute button, and one pause per game when you leave the tab
 - Deployed on Vercel
 
 ## Tech Stack

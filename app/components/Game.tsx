@@ -40,7 +40,9 @@ export default function Game({ xMode, onToggleXMode }: { xMode: boolean; onToggl
   // Text being typed, or null when the box just shows the saved name
   const [draftName, setDraftName] = useState<string | null>(null);
   const inputVal = draftName ?? playerName;
-  const [status, setStatus] = useState("Set your username to start.");
+  const [muted, setMuted] = useStoredValue("flappyMuted");
+  const [message, setStatus] = useState<string | null>(null);
+  const status = message ?? (playerName ? `Playing as ${playerName}.` : "Set your username to start.");
   const [statusError, setStatusError] = useState(false);
   const [leaderboard, setLeaderboard] = useState<Entry[]>([]);
   const [personalBest, setPersonalBest] = useState<Entry[]>([]);
@@ -161,6 +163,19 @@ export default function Game({ xMode, onToggleXMode }: { xMode: boolean; onToggl
     [playerName, xMode],
   );
 
+  /* ── rank among all players, counting the run that just ended ── */
+  const getRank = useCallback(
+    (score: number) => {
+      const key = uniqueKey(playerName);
+      const others = personalBest.filter((e) => uniqueKey(e.username) !== key);
+      const mine = personalBest.find((e) => uniqueKey(e.username) === key);
+      const best = Math.max(score, mine?.score ?? 0);
+      if (!personalBest.length || best <= 0) return null;
+      return { rank: 1 + others.filter((e) => e.score > best).length, players: others.length + 1 };
+    },
+    [personalBest, playerName],
+  );
+
   const onRequestUsername = useCallback(() => {
     inputRef.current?.focus();
     setStatus("Choose a username before you start.");
@@ -177,6 +192,9 @@ export default function Game({ xMode, onToggleXMode }: { xMode: boolean; onToggl
           playerName={playerName}
           onRequestUsername={onRequestUsername}
           onScoreSubmit={submitScore}
+          getRank={getRank}
+          muted={muted === "true"}
+          onToggleMute={() => setMuted(String(muted !== "true"))}
           xMode={xMode}
         />
         <div className={`flex items-center gap-2 text-[13px] font-medium flex-wrap justify-center ${x ? "text-purple-300/50" : "text-green-200/50"}`}>

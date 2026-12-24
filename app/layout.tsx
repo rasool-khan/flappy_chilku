@@ -14,8 +14,16 @@ const pressStart = Press_Start_2P({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://flappychilku.vercel.app"),
   title: "Flappy Chilku",
   description: "A flappy bird remake — tap, click or press space to fly!",
+  openGraph: {
+    title: "Flappy Chilku",
+    description: "Tap to fly, dodge the pipes and climb the leaderboard.",
+    url: "/",
+    type: "website",
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({
