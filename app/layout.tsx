@@ -1,15 +1,15 @@
-import type { Metadata } from "next";
-import { Geist, Press_Start_2P } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Handjet, Press_Start_2P } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const handjet = Handjet({
+  variable: "--font-body",
   subsets: ["latin"],
 });
 
 const pressStart = Press_Start_2P({
   weight: "400",
-  variable: "--font-pixel",
+  variable: "--font-arcade",
   subsets: ["latin"],
 });
 
@@ -26,6 +26,8 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
+export const viewport: Viewport = { themeColor: "#4EC0CA" };
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -34,10 +36,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${pressStart.variable} h-full antialiased`}
-      style={{ colorScheme: "dark", backgroundColor: "#0A1A0A" }}
+      className={`${handjet.variable} ${pressStart.variable} antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body>{children}</body>
     </html>
   );
 }

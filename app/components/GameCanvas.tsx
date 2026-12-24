@@ -904,6 +904,14 @@ export default function GameCanvas({
       ctx.restore();
     }
 
+    // The page already shows the game's name, so the card greets the player
+    function titleCard(maxPx: number) {
+      const name = playerNameRef.current;
+      const text = name ? `Ready, ${name}?` : "Flappy Chilku";
+      const px = Math.min(maxPx, Math.floor(270 / text.length));
+      return { text, font: `400 ${px}px 'Press Start 2P', monospace` };
+    }
+
     function drawTitleScreen(frame: number) {
       if (xModeRef.current) return drawXTitleScreen(frame);
       ctx.save();
@@ -931,14 +939,16 @@ export default function GameCanvas({
       ctx.strokeRect(cx, cy, cw, ch);
 
       ctx.textAlign = "center";
-      ctx.font = "400 14px 'Press Start 2P', monospace";
+      const card = titleCard(15);
+      ctx.font = card.font;
       ctx.fillStyle = "rgba(20,60,10,0.4)";
-      ctx.fillText("Flappy Chilku", CANVAS_W / 2, cy + 44);
+      ctx.fillText(card.text, CANVAS_W / 2, cy + 44);
       ctx.fillStyle = "#fff";
-      ctx.fillText("Flappy Chilku", CANVAS_W / 2, cy + 42);
+      ctx.fillText(card.text, CANVAS_W / 2, cy + 42);
       ctx.restore();
 
-      const a = 0.4 + Math.sin(frame * 0.05) * 0.45;
+      if (!playerNameRef.current) return;
+      const a = 0.7 + Math.sin(frame * 0.05) * 0.3;
       ctx.save();
       ctx.globalAlpha = a;
       ctx.textAlign = "center";
@@ -965,7 +975,8 @@ export default function GameCanvas({
       ctx.scale(pulse, pulse);
       ctx.translate(-CANVAS_W / 2, -(cy + ch / 2));
 
-      const panel = getLayer("title", "", 240, (ctx) => {
+      const card = titleCard(14);
+      const panel = getLayer("title", card.text, 240, (ctx) => {
         // Dark panel with neon border
         ctx.fillStyle = "#1A0A30";
         ctx.fillRect(cx, cy, cw, ch);
@@ -988,25 +999,26 @@ export default function GameCanvas({
         ctx.fillRect(cx + 3, cy + ch - 5, cw - 6, 2);
 
         ctx.textAlign = "center";
-        ctx.font = "400 13px 'Press Start 2P', monospace";
+        ctx.font = card.font;
 
         // Glowing text
         ctx.save();
         ctx.shadowColor = "#C084FC";
         ctx.shadowBlur = 12 * scale;
         ctx.fillStyle = "#E9D5FF";
-        ctx.fillText("⚡ FLAPPY CHILKU ⚡", CANVAS_W / 2, cy + 34);
+        ctx.fillText(card.text, CANVAS_W / 2, cy + 36);
         ctx.restore();
 
         ctx.font = "400 8px 'Press Start 2P', monospace";
         ctx.fillStyle = "rgba(168,85,247,0.6)";
-        ctx.fillText("X  M O D E", CANVAS_W / 2, cy + 58);
+        ctx.fillText("⚡ X MODE ⚡", CANVAS_W / 2, cy + 60);
       });
       ctx.drawImage(panel, 0, 0, CANVAS_W, 240);
       ctx.restore();
 
+      if (!playerNameRef.current) return;
       // "Tap to Play" pulsing with neon
-      const a = 0.3 + Math.sin(frame * 0.07) * 0.5;
+      const a = 0.7 + Math.sin(frame * 0.07) * 0.3;
       ctx.save();
       ctx.globalAlpha = a;
       const hint = getLayer("play", "", 340, (ctx) => {
@@ -1111,7 +1123,7 @@ export default function GameCanvas({
         ctx.fillText("★", medalX, medalY + 5);
       }
 
-      const a = 0.35 + Math.sin(frame * 0.06) * 0.45;
+      const a = 0.7 + Math.sin(frame * 0.06) * 0.3;
       ctx.save();
       ctx.globalAlpha = a;
       ctx.textAlign = "center";
@@ -1286,7 +1298,7 @@ export default function GameCanvas({
       ctx.drawImage(panel, 0, 0, CANVAS_W, 440);
 
       // "Tap to Retry"
-      const a = 0.3 + Math.sin(frame * 0.07) * 0.5;
+      const a = 0.7 + Math.sin(frame * 0.07) * 0.3;
       ctx.save();
       ctx.globalAlpha = a;
       const hint = getLayer("retry", "", 480, (ctx) => {
@@ -1504,7 +1516,11 @@ export default function GameCanvas({
       if (!e.repeat) flap();
     };
     const canvas = canvasRef.current;
-    const onMouse = () => flap();
+    const onMouse = (e: MouseEvent) => {
+      // Without a name this focuses the name box, so stop the click taking focus back
+      if (!playerNameRef.current) e.preventDefault();
+      flap();
+    };
     const onTouch = (e: TouchEvent) => { e.preventDefault(); flap(); };
     window.addEventListener("keydown", onKey);
     canvas?.addEventListener("mousedown", onMouse);
@@ -1517,31 +1533,25 @@ export default function GameCanvas({
   }, [flap]);
 
   return (
-    <div className="relative w-full max-w-[420px]">
+    <>
       <canvas
         ref={canvasRef}
         width={CANVAS_W}
         height={CANVAS_H}
-        className={`block w-full aspect-[420/700] rounded-lg cursor-pointer touch-none transition-all duration-300 ${
-          xMode
-            ? "shadow-[0_0_25px_rgba(168,85,247,0.3)] border-2 border-purple-500/40"
-            : "shadow-[0_2px_16px_rgba(0,0,0,0.3)] border-2 border-[#5BA829]/40"
-        }`}
+        className="px-edge block w-full h-full cursor-pointer touch-none"
       />
       <button
         type="button"
         onClick={onToggleMute}
         aria-label="Mute sound"
         aria-pressed={muted}
-        className={`absolute top-3 right-3 w-10 h-10 grid place-items-center rounded-lg text-white cursor-pointer transition-colors ${
-          xMode ? "bg-purple-900/50 hover:bg-purple-900/75" : "bg-black/25 hover:bg-black/40"
-        }`}
+        className="absolute top-3 right-3 w-10 h-10 grid place-items-center text-white bg-black/30 hover:bg-black/45 cursor-pointer"
       >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" />
-          {muted ? <path d="m16 9 6 6m0-6-6 6" /> : <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />}
+        <svg width="22" height="22" viewBox="0 0 11 11" fill="currentColor" shapeRendering="crispEdges" aria-hidden="true">
+          <path d="M0 4h2V3h1V2h1V1h1v9H4V9H3V8H2V7H0z" />
+          {muted ? <path d="M6 3h1v1h1v1h1V4h1V3h1v1h-1v1H9v1h1v1h1v1h-1V7H9V6H8v1H7v1H6V7h1V6h1V5H7V4H6z" /> : <path d="M6 4h1v3H6zM8 2h1v1h1v5H9v1H8V8h1V3H8z" />}
         </svg>
       </button>
-    </div>
+    </>
   );
 }

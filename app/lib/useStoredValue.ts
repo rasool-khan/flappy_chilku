@@ -30,3 +30,10 @@ export function useStoredValue(key: string) {
   );
   return [value, setValue] as const;
 }
+
+const never = () => () => {};
+
+/** False while server rendering and on the first render, then true. */
+export function useHydrated() {
+  return useSyncExternalStore(never, () => true, () => false);
+}

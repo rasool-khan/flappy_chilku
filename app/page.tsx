@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Game from "./components/Game";
+import World from "./components/World";
 import { useStoredValue } from "./lib/useStoredValue";
 
 export default function Home() {
@@ -9,27 +10,15 @@ export default function Home() {
   const xMode = storedXMode === "true";
 
   useEffect(() => {
+    // The class switches every colour in globals.css
     document.documentElement.classList.toggle("x-mode", xMode);
-    document.body.classList.toggle("x-mode", xMode);
-
-    // Override the SSR-rendered inline backgroundColor on <html> (inline styles beat CSS classes)
-    document.documentElement.style.backgroundColor = xMode ? "#0D0A1A" : "#0A1A0A";
-
-    // Update browser chrome / address bar color
-    let meta = document.querySelector('meta[name="theme-color"]') as HTMLMetaElement | null;
-    if (!meta) {
-      meta = document.createElement("meta");
-      meta.name = "theme-color";
-      document.head.appendChild(meta);
-    }
-    meta.content = xMode ? "#0D0A1A" : "#0A1A0A";
+    // Match the browser's address bar to the sky
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", xMode ? "#0A0618" : "#4EC0CA");
   }, [xMode]);
 
   return (
-    <main className="min-h-dvh flex flex-col items-center justify-start">
-      <div className="flex items-start justify-center w-full">
-        <Game xMode={xMode} onToggleXMode={() => setStoredXMode(String(!xMode))} />
-      </div>
-    </main>
+    <World>
+      <Game xMode={xMode} onChangeMode={(x) => setStoredXMode(String(x))} />
+    </World>
   );
 }
