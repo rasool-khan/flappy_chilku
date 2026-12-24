@@ -15,6 +15,7 @@ const CANVAS_W = 420;
 const CANVAS_H = 700;
 
 const TARGET_DT = 1000 / 60;
+const RESTART_DELAY = 500; // ms to ignore taps after a crash
 
 /* ── types ──────────────────────────────────────────────────── */
 interface Bird {
@@ -41,6 +42,24 @@ interface Meteor {
   hue: number;
   trail: { x: number; y: number }[];
 }
+
+/* ── cached glow sprites ────────────────────────────────────── */
+// shadowBlur is slow on phones, so each glow is blurred once and then reused.
+const spriteCache = new Map<string, HTMLCanvasElement>();
+
+function getSprite(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
+  let sprite = spriteCache.get(key);
+  if (!sprite) {
+    sprite = document.createElement("canvas");
+    sprite.width = w;
+    sprite.height = h;
+    draw(sprite.getContext("2d")!);
+    spriteCache.set(key, sprite);
+  }
+  return sprite;
+}
+
+const GLOW_PAD = 24;
 
 /* ── component ──────────────────────────────────────────────── */
 export default function GameCanvas({
@@ -75,16 +94,18 @@ export default function GameCanvas({
     gameOver: false,
     score: 0,
     bestScore: 0,
-    frame: 0,
+    frame: 0, // elapsed time in 60ths of a second, so it can be fractional
+    gameOverAt: 0,
     bird: { x: 95, y: 260, width: 76, height: 76, velocity: 0, rotation: 0 } as Bird,
     pipes: [] as Pipe[],
     submitted: "",
     // X Mode state
     meteors: [] as Meteor[],
-    xGravityMult: 1,      // current gravity multiplier (surges to 2.5x briefly)
-    xGravityTimer: 0,     // frames until next gravity event
+    xGravityMult: 1,      // current gravity multiplier (surges to 1.7x briefly)
+    xGravityTimer: 0,     // 60ths of a second until next gravity event
     xSpeedBurst: 1,       // extra pipe speed multiplier
-    xSpeedTimer: 0,       // frames until next speed burst
+    xSpeedTimer: 0,       // 60ths of a second until next speed burst
+    xMeteorTimer: 0,      // 60ths of a second until next meteor
   });
 
   const loseSoundRef = useRef<HTMLAudioElement | null>(null);
@@ -127,6 +148,7 @@ export default function GameCanvas({
       s.xGravityTimer = 200;
       s.xSpeedBurst = 1;
       s.xSpeedTimer = 300;
+      s.xMeteorTimer = 120;
       createPipe(CANVAS_W + 120);
       createPipe(CANVAS_W + 120 + PIPE_SPACING);
     }
@@ -135,6 +157,7 @@ export default function GameCanvas({
       const s = stateRef.current;
       if (s.gameOver) return;
       s.gameOver = true;
+      s.gameOverAt = performance.now();
       try {
         const snd = loseSoundRef.current;
         if (snd) { snd.currentTime = 0; snd.play().catch(() => {}); }
@@ -155,6 +178,7 @@ export default function GameCanvas({
     flapFn.current = () => {
       if (!playerNameRef.current) { onRequestUsernameRef.current(); return; }
       const s = stateRef.current;
+      if (s.gameOver && performance.now() - s.gameOverAt < RESTART_DELAY) return;
       if (!s.gameStarted) s.gameStarted = true;
       if (s.gameOver) { resetGame(); s.gameStarted = true; }
       s.bird.velocity = FLAP_STR;
@@ -458,6 +482,7 @@ export default function GameCanvas({
       // Pulsing hue shift
       const hueShift = Math.sin(frame * 0.03 + x * 0.01) * 20;
       const baseHue = 270 + hueShift;
+      const glowHue = Math.round(baseHue / 4) * 4;
 
       const cBody = `hsl(${baseHue}, 60%, 25%)`;
       const cHL   = `hsl(${baseHue}, 70%, 45%)`;
@@ -475,13 +500,16 @@ export default function GameCanvas({
         ctx.fillStyle = cSH;
         ctx.fillRect(sx + sw - shW, sy, shW, sh);
         // Neon edge glow
+        if (sh <= 0) return;
+        const edge = getSprite(`edge${glowHue}`, 2 + GLOW_PAD * 2, CANVAS_H, (c) => {
+          c.shadowColor = c.fillStyle = `hsl(${glowHue}, 100%, 60%)`;
+          c.shadowBlur = 8;
+          c.fillRect(GLOW_PAD, -GLOW_PAD, 2, CANVAS_H + GLOW_PAD * 2);
+        });
         ctx.save();
         ctx.globalAlpha = 0.3 + 0.2 * Math.sin(frame * 0.05);
-        ctx.shadowColor = `hsl(${baseHue}, 100%, 60%)`;
-        ctx.shadowBlur = 8;
-        ctx.fillStyle = `hsl(${baseHue}, 100%, 60%)`;
-        ctx.fillRect(sx, sy, 2, sh);
-        ctx.fillRect(sx + sw - 2, sy, 2, sh);
+        ctx.drawImage(edge, 0, 0, edge.width, sh, sx - GLOW_PAD, sy, edge.width, sh);
+        ctx.drawImage(edge, 0, 0, edge.width, sh, sx + sw - 2 - GLOW_PAD, sy, edge.width, sh);
         ctx.restore();
       };
 
@@ -500,13 +528,16 @@ export default function GameCanvas({
         ctx.fillRect(lx, ly, 2, lh);
         ctx.fillRect(lx + lw - 2, ly, 2, lh);
         // Neon glow border
+        const border = getSprite(`lip${glowHue}`, lw + GLOW_PAD * 2, lh + GLOW_PAD * 2, (c) => {
+          c.shadowColor = `hsl(${glowHue}, 100%, 70%)`;
+          c.shadowBlur = 12;
+          c.strokeStyle = `hsl(${glowHue}, 100%, 60%)`;
+          c.lineWidth = 2;
+          c.strokeRect(GLOW_PAD, GLOW_PAD, lw, lh);
+        });
         ctx.save();
         ctx.globalAlpha = 0.25;
-        ctx.shadowColor = `hsl(${baseHue}, 100%, 70%)`;
-        ctx.shadowBlur = 12;
-        ctx.strokeStyle = `hsl(${baseHue}, 100%, 60%)`;
-        ctx.lineWidth = 2;
-        ctx.strokeRect(lx, ly, lw, lh);
+        ctx.drawImage(border, lx - GLOW_PAD, ly - GLOW_PAD);
         ctx.restore();
       };
 
@@ -602,14 +633,16 @@ export default function GameCanvas({
       // Pulsing edge glow
       ctx.save();
       ctx.globalAlpha = 0.15 + 0.1 * Math.sin(frame * 0.06);
-      ctx.shadowColor = "#A855F7";
-      ctx.shadowBlur = 15;
-      ctx.fillStyle = "#A855F7";
-      ctx.fillRect(0, gY, CANVAS_W, 2);
+      const edge = getSprite("ground", CANVAS_W, 2 + GLOW_PAD * 2, (c) => {
+        c.shadowColor = c.fillStyle = "#A855F7";
+        c.shadowBlur = 15;
+        c.fillRect(0, GLOW_PAD, CANVAS_W, 2);
+      });
+      ctx.drawImage(edge, 0, gY - GLOW_PAD);
       ctx.restore();
     }
 
-    function drawBird(bird: Bird) {
+    function drawBird(bird: Bird, newTick: boolean) {
       ctx.save();
       ctx.translate(bird.x, bird.y);
       ctx.rotate(bird.rotation);
@@ -620,12 +653,15 @@ export default function GameCanvas({
         const glowAlpha = 0.2 + 0.15 * Math.sin(f * 0.08);
         ctx.save();
         ctx.globalAlpha = glowAlpha;
-        ctx.shadowColor = "#A855F7";
-        ctx.shadowBlur = 20;
-        ctx.fillStyle = "#A855F7";
-        ctx.beginPath();
-        ctx.ellipse(0, 0, bird.width / 2 + 6, bird.height / 2 + 6, 0, 0, Math.PI * 2);
-        ctx.fill();
+        const auraR = bird.width / 2 + 6;
+        const aura = getSprite("aura", (auraR + GLOW_PAD) * 2, (auraR + GLOW_PAD) * 2, (c) => {
+          c.shadowColor = c.fillStyle = "#A855F7";
+          c.shadowBlur = 20;
+          c.beginPath();
+          c.arc(auraR + GLOW_PAD, auraR + GLOW_PAD, auraR, 0, Math.PI * 2);
+          c.fill();
+        });
+        ctx.drawImage(aura, -auraR - GLOW_PAD, -auraR - GLOW_PAD);
         ctx.restore();
 
         // Tinted bird image
@@ -647,7 +683,7 @@ export default function GameCanvas({
         }
 
         // Spawn trail particles
-        if (stateRef.current.gameStarted && !stateRef.current.gameOver) {
+        if (newTick && stateRef.current.gameStarted && !stateRef.current.gameOver) {
           for (let i = 0; i < 2; i++) {
             xParticles.push({
               x: bird.x - bird.width / 2 + Math.random() * 10,
@@ -676,12 +712,12 @@ export default function GameCanvas({
       ctx.restore();
     }
 
-    function drawXParticles() {
+    function drawXParticles(dt: number) {
       for (let i = xParticles.length - 1; i >= 0; i--) {
         const p = xParticles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.life++;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life += dt;
         const t = p.life / p.maxLife;
         if (t >= 1) { xParticles.splice(i, 1); continue; }
         ctx.save();
@@ -695,38 +731,48 @@ export default function GameCanvas({
     }
 
     function drawMeteors(meteors: Meteor[]) {
+      // Sprites are drawn at radius R and scaled to each meteor
+      const R = 12;
+      const size = (R + GLOW_PAD) * 2;
+      const blit = (sprite: HTMLCanvasElement, x: number, y: number, r: number) => {
+        const d = (size * r) / R;
+        ctx.drawImage(sprite, x - d / 2, y - d / 2, d, d);
+      };
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
       for (const m of meteors) {
-        // Trail
-        for (let ti = 0; ti < m.trail.length; ti++) {
+        const hue = Math.round(m.hue / 10) * 10;
+        const trail = getSprite(`trail${hue}`, size, size, (c) => {
+          c.fillStyle = `hsl(${hue}, 90%, 65%)`;
+          c.shadowColor = `hsl(${hue}, 100%, 60%)`;
+          c.shadowBlur = 16;
+          c.beginPath();
+          c.arc(size / 2, size / 2, R, 0, Math.PI * 2);
+          c.fill();
+        });
+        const core = getSprite(`meteor${hue}`, size, size, (c) => {
+          c.shadowColor = `hsl(${hue}, 100%, 70%)`;
+          c.shadowBlur = GLOW_PAD;
+          c.fillStyle = `hsl(${hue}, 80%, 75%)`;
+          c.beginPath();
+          c.arc(size / 2, size / 2, R, 0, Math.PI * 2);
+          c.fill();
+          // Bright center
+          c.fillStyle = "#fff";
+          c.shadowBlur = 8;
+          c.beginPath();
+          c.arc(size / 2, size / 2, R * 0.4, 0, Math.PI * 2);
+          c.fill();
+        });
+        for (let ti = 1; ti < m.trail.length; ti++) {
           const t = ti / m.trail.length;
-          const tp = m.trail[ti];
-          ctx.save();
           ctx.globalAlpha = t * 0.6;
-          const trailSize = m.size * t * 0.9;
-          ctx.fillStyle = `hsl(${m.hue}, 90%, 65%)`;
-          ctx.shadowColor = `hsl(${m.hue}, 100%, 60%)`;
-          ctx.shadowBlur = 8;
-          ctx.beginPath();
-          ctx.arc(tp.x, tp.y, trailSize, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+          blit(trail, m.trail[ti].x, m.trail[ti].y, m.size * t * 0.9);
         }
-        // Core
-        ctx.save();
-        ctx.shadowColor = `hsl(${m.hue}, 100%, 70%)`;
-        ctx.shadowBlur = 18;
-        ctx.fillStyle = `hsl(${m.hue}, 80%, 75%)`;
-        ctx.beginPath();
-        ctx.arc(m.x, m.y, m.size, 0, Math.PI * 2);
-        ctx.fill();
-        // Bright center
-        ctx.fillStyle = "#fff";
-        ctx.shadowBlur = 5;
-        ctx.beginPath();
-        ctx.arc(m.x, m.y, m.size * 0.4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        ctx.globalAlpha = 1;
+        blit(core, m.x, m.y, m.size);
       }
+      ctx.restore();
     }
 
     function drawXWarningOverlay(s: typeof stateRef.current) {
@@ -761,6 +807,9 @@ export default function GameCanvas({
       }
     }
 
+    const scoreSprite = document.createElement("canvas");
+    let scoreKey = "";
+
     function drawScoreHUD(s: typeof stateRef.current) {
       ctx.save();
       ctx.textAlign = "center";
@@ -771,17 +820,28 @@ export default function GameCanvas({
       ctx.lineJoin = "round";
 
       if (xModeRef.current) {
-        // Neon glow score
-        ctx.shadowColor = "#A855F7";
-        ctx.shadowBlur = 15;
-        ctx.strokeStyle = "rgba(60,20,100,0.7)";
-        ctx.strokeText(scoreStr, CANVAS_W / 2, 58);
-        ctx.fillStyle = "#E9D5FF";
-        ctx.fillText(scoreStr, CANVAS_W / 2, 58);
+        // Neon glow score, redrawn only when the score changes or the font arrives
+        const key = `${scoreStr}:${document.fonts.check(ctx.font)}`;
+        if (key !== scoreKey) {
+          scoreKey = key;
+          const c = scoreSprite.getContext("2d")!;
+          scoreSprite.width = CANVAS_W; // also clears it
+          scoreSprite.height = 100;
+          c.textAlign = "center";
+          c.font = ctx.font;
+          c.lineWidth = 5;
+          c.lineJoin = "round";
+          c.shadowColor = "#A855F7";
+          c.shadowBlur = 15;
+          c.strokeStyle = "rgba(60,20,100,0.7)";
+          c.strokeText(scoreStr, CANVAS_W / 2, 58);
+          c.fillStyle = "#E9D5FF";
+          c.fillText(scoreStr, CANVAS_W / 2, 58);
+        }
+        ctx.drawImage(scoreSprite, 0, 0);
         // X MODE label
         ctx.font = "400 7px 'Press Start 2P', monospace";
         ctx.fillStyle = "rgba(168,85,247,0.4)";
-        ctx.shadowBlur = 0;
         ctx.fillText("⚡ X MODE ⚡", CANVAS_W / 2, 28);
       } else {
         ctx.strokeStyle = "rgba(20,60,10,0.6)";
@@ -1158,7 +1218,9 @@ export default function GameCanvas({
       const dt = Math.min(rawDt, 50) / TARGET_DT;
 
       const s = stateRef.current;
-      s.frame++;
+      const prevTick = Math.floor(s.frame);
+      s.frame += dt;
+      const newTick = Math.floor(s.frame) !== prevTick; // at most 60 times a second
 
       // ── physics ──
       if (s.gameStarted && !s.gameOver) {
@@ -1195,21 +1257,21 @@ export default function GameCanvas({
         // ── X Mode exclusive mechanics ──
         if (xModeRef.current) {
           // Gravity surge: countdown → activate surge → countdown to reset
-          s.xGravityTimer--;
+          s.xGravityTimer -= dt;
           if (s.xGravityTimer <= 0) {
             if (s.xGravityMult > 1) {
-              // End surge, wait 360-520 frames before next
+              // End surge, wait 6 to 8.7 seconds before next
               s.xGravityMult = 1;
               s.xGravityTimer = 360 + Math.floor(Math.random() * 160);
             } else {
-              // Start surge for 55 frames
+              // Start surge for just under a second
               s.xGravityMult = 1.7;
               s.xGravityTimer = 55;
             }
           }
 
           // Speed burst: countdown → activate burst → countdown to reset
-          s.xSpeedTimer--;
+          s.xSpeedTimer -= dt;
           if (s.xSpeedTimer <= 0) {
             if (s.xSpeedBurst > 1) {
               s.xSpeedBurst = 1;
@@ -1222,7 +1284,9 @@ export default function GameCanvas({
 
           // Meteor spawning — rate increases with score
           const meteorRate = Math.max(120 - s.score * 0.8, 55);
-          if (s.frame % Math.floor(meteorRate) === 0) {
+          s.xMeteorTimer -= dt;
+          if (s.xMeteorTimer <= 0) {
+            s.xMeteorTimer += meteorRate;
             const fromTop = Math.random() > 0.5;
             const mHue = 260 + Math.random() * 80; // purple-pink range
             if (fromTop) {
@@ -1253,8 +1317,10 @@ export default function GameCanvas({
           // Update meteors
           for (let i = s.meteors.length - 1; i >= 0; i--) {
             const m = s.meteors[i];
-            m.trail.push({ x: m.x, y: m.y });
-            if (m.trail.length > 18) m.trail.shift();
+            if (newTick) {
+              m.trail.push({ x: m.x, y: m.y });
+              if (m.trail.length > 18) m.trail.shift();
+            }
             m.x += m.vx * dt;
             m.y += m.vy * dt;
 
@@ -1291,11 +1357,11 @@ export default function GameCanvas({
 
       ctx.clearRect(-5, -5, CANVAS_W + 10, CANVAS_H + 10);
       drawSky(s.frame);
-      if (xModeRef.current) drawXParticles();
+      if (xModeRef.current) drawXParticles(dt);
       for (const pipe of s.pipes) drawPipe(pipe.x, pipe.topHeight);
       drawGround(s.frame);
       if (xModeRef.current && s.meteors.length > 0) drawMeteors(s.meteors);
-      drawBird(s.bird);
+      drawBird(s.bird, newTick);
       if (xModeRef.current && s.gameStarted && !s.gameOver) drawXWarningOverlay(s);
       drawScoreHUD(s);
       if (!s.gameStarted) drawTitleScreen(s.frame);
@@ -1313,7 +1379,9 @@ export default function GameCanvas({
   /* ── input handlers ─────────────────────────────────────── */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === "Space") { e.preventDefault(); flap(); }
+      if (e.code !== "Space" || e.target instanceof HTMLInputElement) return;
+      e.preventDefault();
+      if (!e.repeat) flap();
     };
     const canvas = canvasRef.current;
     const onMouse = () => flap();
