@@ -38,6 +38,11 @@ export default function RootLayout({
       lang="en"
       className={`${handjet.variable} ${pressStart.variable} antialiased`}
     >
+      <head>
+        {/* The game has its own colours, so browsers and extensions shouldn't darken only the page around it */}
+        <meta name="color-scheme" content="light only" />
+        <meta name="darkreader-lock" />
+      </head>
       <body>{children}</body>
     </html>
   );

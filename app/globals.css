@@ -2,7 +2,7 @@
 
 /* Classic mode: the game's daytime world */
 :root {
-  color-scheme: light;
+  color-scheme: light only;
   --sky: linear-gradient(
     #4EC0CA 0 24%, #62C8CC 24% 46%, #78D0B8 46% 64%, #A0DDA0 64% 80%, #C8E890 80%
   );
@@ -38,7 +38,7 @@
 
 /* X Mode: the same world at night */
 :root.x-mode {
-  color-scheme: dark;
+  color-scheme: dark only;
   --sky: linear-gradient(
     #0A0618 0 24%, #120A28 24% 46%, #1A0F38 46% 64%, #241548 64% 80%, #2E1A58 80%
   );
